@@ -274,14 +274,21 @@ def parse_mtk_part_image(blob: bytes) -> List[MtkSubImage]:
 
 
 def detect_firmware_kind(subs: Sequence[MtkSubImage]) -> Tuple[str, MtkSubImage]:
+    mcupm_candidates: List[MtkSubImage] = []
     for sub in subs:
         low = sub.name.lower()
-        if "xfile" in low or "cert" in low:
+        if "xfile" in low or "_xf_" in low or "cert" in low:
             continue
         if "mcupm" in low:
-            return "mcupm", sub
-        if "gpueb" in low:
+            mcupm_candidates.append(sub)
+        elif "gpueb" in low:
             return "gpueb", sub
+    if mcupm_candidates:
+        # 多核 mcupm v3 容器同时包含 _slv0 与 _mst 时，DVFS/EEM 主控逻辑位于 _mst
+        for sub in mcupm_candidates:
+            if "_mst" in sub.name.lower():
+                return "mcupm", sub
+        return "mcupm", mcupm_candidates[0]
     raise ValueError(f"无法从子镜像名称识别固件类型: {[s.name for s in subs]}")
 
 
